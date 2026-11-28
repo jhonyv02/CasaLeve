@@ -17,6 +17,16 @@ const authCopy={
  de:{welcome:'Melde dich an und bring mehr Leichtigkeit in dein Zuhause.',join:'Starte eine entspannte Routine in deinem Tempo.',email:'E-Mail eingeben',password:'Passwort eingeben',newPassword:'Neues Passwort (mind. 8 Zeichen)',show:'Passwort anzeigen',hide:'Passwort verbergen',forgot:'Passwort vergessen?',reset:'Passwort zurücksetzen',resetHint:'Gib deine E-Mail ein, um einen Link zu erhalten.',send:'Link senden',sent:'Falls ein Konto existiert, erhältst du einen Link per E-Mail.',update:'Neues Passwort speichern',updateHint:'Wähle ein neues Passwort für dein Konto.',back:'Zurück zur Anmeldung',success:'Passwort aktualisiert.',language:'Sprache',noAccount:'Noch kein Konto?',hasAccount:'Schon ein Konto?'},
  es:{welcome:'Entra en CasaLeve y organiza tu hogar con más tranquilidad.',join:'Empieza una rutina más ligera, a tu ritmo.',email:'Introduce tu correo',password:'Introduce tu contraseña',newPassword:'Nueva contraseña (mín. 8 caracteres)',show:'Mostrar contraseña',hide:'Ocultar contraseña',forgot:'¿Olvidaste tu contraseña?',reset:'Recuperar contraseña',resetHint:'Introduce tu correo para recibir un enlace de recuperación.',send:'Enviar enlace',sent:'Si existe una cuenta con ese correo, recibirás un enlace de recuperación.',update:'Guardar nueva contraseña',updateHint:'Elige una nueva contraseña para tu cuenta.',back:'Volver a entrar',success:'Contraseña actualizada.',language:'Idioma',noAccount:'¿No tienes cuenta?',hasAccount:'¿Ya tienes cuenta?'}
 } as const;
+const authErrors={
+ br:{credentials:'E-mail ou senha inválidos. Se você entrou com Google ou ainda não tem uma senha, use Esqueci minha senha.',signup:'Não foi possível criar a conta. Se você já possui cadastro, entre ou use Esqueci minha senha.',unconfirmed:'Confirme seu e-mail antes de entrar.',rate:'Muitas tentativas. Aguarde alguns minutos e tente novamente.',email:'Não foi possível enviar o e-mail. Tente novamente mais tarde.',weak:'Escolha uma senha mais forte.'},
+ us:{credentials:'Invalid email or password. If you used Google or have no password, use Forgot password.',signup:'Could not create an account. If you already have one, sign in or use Forgot password.',unconfirmed:'Confirm your email before signing in.',rate:'Too many attempts. Wait a few minutes and try again.',email:'Could not send the email. Try again later.',weak:'Choose a stronger password.'},
+ de:{credentials:'E-Mail oder Passwort ungültig. Falls du Google genutzt hast oder kein Passwort hast, wähle Passwort vergessen.',signup:'Konto konnte nicht erstellt werden. Falls du bereits ein Konto hast, melde dich an oder setze dein Passwort zurück.',unconfirmed:'Bestätige deine E-Mail vor der Anmeldung.',rate:'Zu viele Versuche. Warte einige Minuten und versuche es erneut.',email:'E-Mail konnte nicht gesendet werden. Versuche es später erneut.',weak:'Wähle ein stärkeres Passwort.'},
+ es:{credentials:'Correo o contraseña incorrectos. Si usaste Google o no tienes contraseña, usa ¿Olvidaste tu contraseña?',signup:'No se pudo crear la cuenta. Si ya tienes una, inicia sesión o recupera tu contraseña.',unconfirmed:'Confirma tu correo antes de entrar.',rate:'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',email:'No se pudo enviar el correo. Inténtalo más tarde.',weak:'Elige una contraseña más segura.'}
+} as const;
+function authRedirect(market:MarketSlug,recovery=false){
+ const origin=['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)?'https://appvexa.online':window.location.origin;
+ return origin+'/'+market+(recovery?'?recovery=1':'');
+}
 const updateCopy={br:'Nova versão disponível. Atualizar agora',us:'New version available. Update now',de:'Neue Version verfügbar. Jetzt aktualisieren',es:'Nueva versión disponible. Actualizar ahora'} as const;
 const markets:MarketSlug[]=['br','us','es','mx','de'];
 function AuthForm({recovery=false,onRecoveryDone}:{recovery?:boolean;onRecoveryDone?:()=>void}){
@@ -30,9 +40,20 @@ function AuthForm({recovery=false,onRecoveryDone}:{recovery?:boolean;onRecoveryD
   e.preventDefault();if(busy)return;setBusy(true);setMessage('');setFailed(false);
   try{
    if(recovery){const {error}=await supabase.auth.updateUser({password});if(error)throw error;onRecoveryDone?.();}
-   else if(reset){const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+'/'+market+'?recovery=1'});if(error)throw error;setMessage(c.sent);}
-   else{const {data,error}=signup?await supabase.auth.signUp({email:email.trim(),password}):await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(signup&&!data.session)setMessage(t[4]);}
-  }catch{setFailed(true);setMessage(t[5]);}finally{setPassword('');setBusy(false);}
+   else if(reset){const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:authRedirect(market,true)});if(error)throw error;setMessage(c.sent);}
+   else{const {data,error}=signup?await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:authRedirect(market)}}):await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(signup&&!data.session)setMessage(t[4]);}
+  }catch(error){
+   const e=error as {code?:string;status?:number};
+   const a=authErrors[market==='mx'?'es':market];
+   setFailed(true);
+   if(e.code==='invalid_credentials')setMessage(a.credentials);
+   else if(e.code==='user_already_exists'||e.code==='email_exists')setMessage(a.signup);
+   else if(e.code==='email_not_confirmed')setMessage(a.unconfirmed);
+   else if(e.status===429||e.code==='over_email_send_rate_limit'||e.code==='over_request_rate_limit')setMessage(a.rate);
+   else if(e.code==='email_address_not_authorized'||(reset&&e.status===500))setMessage(a.email);
+   else if(e.code==='weak_password')setMessage(a.weak);
+   else setMessage(t[5]);
+  }finally{setPassword('');setBusy(false);}
  }
  const field='w-full min-h-[54px] sm:min-h-[57px] rounded-2xl border border-[#C8D0BD] bg-white/80 px-4 py-3 text-[16px] sm:text-[19px] text-[#243924] placeholder:text-[#7B8577] outline-none transition focus:border-[#4E6E35] focus:ring-4 focus:ring-[#4E6E35]/15 disabled:opacity-60';
  return <main className="relative isolate min-h-dvh flex items-center justify-center overflow-hidden bg-[#F6EDE1] px-4 py-6 sm:px-8 sm:py-10">
