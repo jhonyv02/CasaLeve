@@ -1,10 +1,11 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import type {Session} from '@supabase/supabase-js';
 import App from '../App';
 import {supabase} from '../data/supabaseClient';
 import {privateWorkspace,restoreWorkspace} from '../core/cloudWorkspace';
 import type {AppState,MarketSlug} from '../core/types';
 import {detectMarketFromEnvironment,DEFAULT_MARKET_PRICING} from '../core/i18n';
+import {getPwaSnapshot,getPwaServerSnapshot,subscribePwa,applyPwaUpdate} from '../core/pwaRuntime';
 import {CasaLeveMark,AccentDashes} from './CasaLeveLogo';
 import {Globe,ChevronDown,Mail,LockKeyhole,Eye,EyeOff,UserRoundPlus,KeyRound} from 'lucide-react';
 const language={br:['Entrar','Criar conta','E-mail','Senha (mín. 8 caracteres)','Confira seu e-mail para confirmar a conta.','Não foi possível continuar. Confira os dados e tente novamente.','Carregando…','Salvar agora','Salvo na nuvem','Alterações pendentes','Salvando…','Falha ao salvar. Tente novamente.','Outra sessão alterou seus dados. Recarregue para evitar sobrescrever.','Sair','Descartar alterações não salvas?','Recarregar','Modo de treino: pontos e moedas não são competitivos.'],us:['Sign in','Create account','Email','Password (min. 8 characters)','Check your email to confirm your account.','Could not continue. Check your details and try again.','Loading…','Save now','Saved to cloud','Unsaved changes','Saving…','Could not save. Try again.','Another session changed your data. Reload to avoid overwriting.','Sign out','Discard unsaved changes?','Reload','Practice mode: points and coins are not competitive.'],de:['Anmelden','Konto erstellen','E-Mail','Passwort (mind. 8 Zeichen)','Bestätige dein Konto per E-Mail.','Bitte überprüfe deine Daten und versuche es erneut.','Laden…','Jetzt speichern','In der Cloud gespeichert','Ungespeicherte Änderungen','Speichern…','Speichern fehlgeschlagen. Erneut versuchen.','Eine andere Sitzung hat deine Daten geändert. Bitte neu laden.','Abmelden','Ungespeicherte Änderungen verwerfen?','Neu laden','Trainingsmodus: Punkte und Münzen zählen nicht im Wettbewerb.'],es:['Entrar','Crear cuenta','Correo','Contraseña (mín. 8 caracteres)','Confirma tu cuenta por correo.','Revisa tus datos e inténtalo de nuevo.','Cargando…','Guardar ahora','Guardado en la nube','Cambios pendientes','Guardando…','No se pudo guardar. Inténtalo de nuevo.','Otra sesión modificó tus datos. Recarga para evitar sobrescribir.','Salir','¿Descartar cambios sin guardar?','Recargar','Modo de práctica: puntos y monedas no competitivos.']} as const;
@@ -16,10 +17,12 @@ const authCopy={
  de:{welcome:'Melde dich an und bring mehr Leichtigkeit in dein Zuhause.',join:'Starte eine entspannte Routine in deinem Tempo.',email:'E-Mail eingeben',password:'Passwort eingeben',newPassword:'Neues Passwort (mind. 8 Zeichen)',show:'Passwort anzeigen',hide:'Passwort verbergen',forgot:'Passwort vergessen?',reset:'Passwort zurücksetzen',resetHint:'Gib deine E-Mail ein, um einen Link zu erhalten.',send:'Link senden',sent:'Falls ein Konto existiert, erhältst du einen Link per E-Mail.',update:'Neues Passwort speichern',updateHint:'Wähle ein neues Passwort für dein Konto.',back:'Zurück zur Anmeldung',success:'Passwort aktualisiert.',language:'Sprache',noAccount:'Noch kein Konto?',hasAccount:'Schon ein Konto?'},
  es:{welcome:'Entra en CasaLeve y organiza tu hogar con más tranquilidad.',join:'Empieza una rutina más ligera, a tu ritmo.',email:'Introduce tu correo',password:'Introduce tu contraseña',newPassword:'Nueva contraseña (mín. 8 caracteres)',show:'Mostrar contraseña',hide:'Ocultar contraseña',forgot:'¿Olvidaste tu contraseña?',reset:'Recuperar contraseña',resetHint:'Introduce tu correo para recibir un enlace de recuperación.',send:'Enviar enlace',sent:'Si existe una cuenta con ese correo, recibirás un enlace de recuperación.',update:'Guardar nueva contraseña',updateHint:'Elige una nueva contraseña para tu cuenta.',back:'Volver a entrar',success:'Contraseña actualizada.',language:'Idioma',noAccount:'¿No tienes cuenta?',hasAccount:'¿Ya tienes cuenta?'}
 } as const;
+const updateCopy={br:'Nova versão disponível. Atualizar agora',us:'New version available. Update now',de:'Neue Version verfügbar. Jetzt aktualisieren',es:'Nueva versión disponible. Actualizar ahora'} as const;
 const markets:MarketSlug[]=['br','us','es','mx','de'];
 function AuthForm({recovery=false,onRecoveryDone}:{recovery?:boolean;onRecoveryDone?:()=>void}){
  const [market,setMarket]=useState(marketNow),[mode,setMode]=useState<'login'|'signup'|'reset'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false),[visible,setVisible]=useState(false);
  const t=words(market),c=authCopy[market==='mx'?'es':market];
+ const pwa=useSyncExternalStore(subscribePwa,getPwaSnapshot,getPwaServerSnapshot);
  const signup=mode==='signup',reset=mode==='reset'&&!recovery;
  const title=recovery?c.update:reset?c.reset:t[signup?1:0];
  const switchMode=(next:'login'|'signup'|'reset')=>{setMode(next);setMessage('');setFailed(false);setPassword('');setVisible(false);};
@@ -44,6 +47,7 @@ function AuthForm({recovery=false,onRecoveryDone}:{recovery?:boolean;onRecoveryD
      </select><ChevronDown aria-hidden="true" className="absolute right-2.5 size-4 pointer-events-none"/>
     </div>
    </div>
+   {pwa.updateReady&&pwa.online&&!recovery&&<button type="button" role="status" disabled={busy||!!password} onClick={()=>applyPwaUpdate()} className="mb-4 mt-8 w-full rounded-xl bg-[#E7EFE0] px-4 py-3 text-sm font-bold text-[#315532] disabled:opacity-60">{updateCopy[market==='mx'?'es':market]}</button>}
    <header className="mb-7 sm:mb-8 text-center">
     <div className="inline-flex flex-col items-center mb-6 sm:mb-9"><CasaLeveMark className="w-[80px] h-[80px] sm:w-[102px] sm:h-[102px]"/><div className="font-display text-[38px] sm:text-[52px] leading-none font-black tracking-tight text-[#254B36]">Casa<span className="text-[#668D45]">Leve</span></div><span aria-hidden="true" className="mt-2 h-1 w-16 rounded-full bg-[#D98A4E]"/></div>
     <h1 id="auth-title" className="flex justify-center items-center gap-1 font-display text-3xl sm:text-[48px] font-black text-[#243924] leading-tight">{title}<AccentDashes className="size-6 self-start"/></h1>
