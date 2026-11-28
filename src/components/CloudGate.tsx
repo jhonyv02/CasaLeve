@@ -102,6 +102,16 @@ function Workspace({session}:{session:Session}){
  if(!initial)return <main className="p-8"><p>{loadError?t[5]:t[6]}</p>{loadError&&<button onClick={()=>window.location.reload()}>{t[15]}</button>}<button onClick={()=>void signOut()} className="ml-4 underline">{t[13]}</button></main>;
  return <><div className="sticky top-0 z-50 bg-[#E7EFE0] text-[#243924] p-2 text-xs flex flex-wrap items-center justify-center gap-2" role="status"><span>{t[status==='saved'?8:status==='dirty'?9:status==='saving'?10:status==='error'?11:12]}</span><button className="underline" disabled={status==='saving'||status==='conflict'} onClick={()=>void save()}>{t[7]}</button>{status==='conflict'&&<button className="underline" onClick={()=>{if(window.confirm(t[14]))window.location.reload();}}>{t[15]}</button>}<button disabled={status==='saving'} className="underline" onClick={()=>void signOut()}>{t[13]}</button><span>{t[16]}</span></div><App initialCloudState={initial} onCloudState={onState}/></>;
 }
+function PaidGate({session}:{session:Session}){
+ const [status,setStatus]=useState<'loading'|'allowed'|'denied'|'error'>('loading');
+ const [attempt,setAttempt]=useState(0);
+ const market=marketNow();
+ const wordsByMarket={br:['Verificando acesso…','Seu acesso ainda não está liberado. Use o mesmo e-mail da compra.','Não foi possível verificar seu acesso.','Verificar novamente','Sair','Ver oferta'],de:['Zugang wird geprüft…','Dein Zugang ist noch nicht freigeschaltet. Verwende die E-Mail-Adresse deiner Bestellung.','Dein Zugang konnte nicht geprüft werden.','Erneut prüfen','Abmelden','Angebot ansehen'],es:['Verificando acceso…','Tu acceso aún no está habilitado. Usa el correo de tu compra.','No se pudo verificar tu acceso.','Verificar de nuevo','Cerrar sesión','Ver oferta'],us:['Checking access…','Your access is not active yet. Use the email address from your purchase.','Unable to verify your access.','Check again','Sign out','View offer']};
+ const w=wordsByMarket[market==='mx'?'es':market];
+ useEffect(()=>{let cancelled=false;async function check(){try{const {data,error}=await supabase.functions.invoke('casaleve-access',{body:{}});if(!cancelled)setStatus(error?'error':data?.active===true?'allowed':'denied');}catch{if(!cancelled)setStatus('error');}}void check();const timer=window.setInterval(check,60000);window.addEventListener('focus',check);return()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener('focus',check);};},[session.user.id,attempt]);
+ if(status==='allowed')return <Workspace key={session.user.id} session={session}/>;
+ return <main className="grid min-h-dvh place-items-center bg-[#FAF5ED] p-6"><section className="max-w-md rounded-3xl bg-white p-8 text-center shadow-sm"><CasaLeveMark className="mx-auto mb-4 w-20 h-20"/><p className="mb-6 font-bold text-[#243924]">{w[status==='loading'?0:status==='denied'?1:2]}</p>{status!=='loading'&&<><button className="mb-4 block w-full rounded-xl bg-[#4E6E35] p-3 font-bold text-white" onClick={()=>{setStatus('loading');setAttempt(a=>a+1);}}>{w[3]}</button><a className="block mb-4 underline" href={'/vendas/?market='+market}>{w[5]}</a></>}<button className="underline" onClick={()=>void supabase.auth.signOut({scope:'local'})}>{w[4]}</button></section></main>;
+}
 export function CloudGate(){
  const [session,setSession]=useState<Session|null|undefined>(undefined);
  const [recovery,setRecovery]=useState(()=>new URLSearchParams(window.location.search).get('recovery')==='1'||new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery');
@@ -109,5 +119,5 @@ export function CloudGate(){
  const done=()=>{const url=new URL(window.location.href);url.searchParams.delete('recovery');url.hash='';window.history.replaceState(null,'',url.pathname+url.search);setRecovery(false);};
  if(session===undefined)return <main className="grid min-h-dvh place-items-center bg-[#FAF5ED]"><div className="text-center"><CasaLeveMark className="w-20 h-20 mx-auto"/><p className="font-display text-2xl font-black text-[#243924]">CasaLeve…</p></div></main>;
  if(recovery&&session)return <AuthForm recovery onRecoveryDone={done}/>;
- return session?<Workspace key={session.user.id} session={session}/>:<AuthForm/>;
+ return session?<PaidGate key={session.user.id} session={session}/>:<AuthForm/>;
 }
