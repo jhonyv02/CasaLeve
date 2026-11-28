@@ -4,16 +4,65 @@ import App from '../App';
 import {supabase} from '../data/supabaseClient';
 import {privateWorkspace,restoreWorkspace} from '../core/cloudWorkspace';
 import type {AppState,MarketSlug} from '../core/types';
-import {detectMarketFromEnvironment} from '../core/i18n';
+import {detectMarketFromEnvironment,DEFAULT_MARKET_PRICING} from '../core/i18n';
+import {CasaLeveMark,AccentDashes} from './CasaLeveLogo';
+import {Globe,ChevronDown,Mail,LockKeyhole,Eye,EyeOff,UserRoundPlus,KeyRound} from 'lucide-react';
 const language={br:['Entrar','Criar conta','E-mail','Senha (mín. 8 caracteres)','Confira seu e-mail para confirmar a conta.','Não foi possível continuar. Confira os dados e tente novamente.','Carregando…','Salvar agora','Salvo na nuvem','Alterações pendentes','Salvando…','Falha ao salvar. Tente novamente.','Outra sessão alterou seus dados. Recarregue para evitar sobrescrever.','Sair','Descartar alterações não salvas?','Recarregar','Modo de treino: pontos e moedas não são competitivos.'],us:['Sign in','Create account','Email','Password (min. 8 characters)','Check your email to confirm your account.','Could not continue. Check your details and try again.','Loading…','Save now','Saved to cloud','Unsaved changes','Saving…','Could not save. Try again.','Another session changed your data. Reload to avoid overwriting.','Sign out','Discard unsaved changes?','Reload','Practice mode: points and coins are not competitive.'],de:['Anmelden','Konto erstellen','E-Mail','Passwort (mind. 8 Zeichen)','Bestätige dein Konto per E-Mail.','Bitte überprüfe deine Daten und versuche es erneut.','Laden…','Jetzt speichern','In der Cloud gespeichert','Ungespeicherte Änderungen','Speichern…','Speichern fehlgeschlagen. Erneut versuchen.','Eine andere Sitzung hat deine Daten geändert. Bitte neu laden.','Abmelden','Ungespeicherte Änderungen verwerfen?','Neu laden','Trainingsmodus: Punkte und Münzen zählen nicht im Wettbewerb.'],es:['Entrar','Crear cuenta','Correo','Contraseña (mín. 8 caracteres)','Confirma tu cuenta por correo.','Revisa tus datos e inténtalo de nuevo.','Cargando…','Guardar ahora','Guardado en la nube','Cambios pendientes','Guardando…','No se pudo guardar. Inténtalo de nuevo.','Otra sesión modificó tus datos. Recarga para evitar sobrescribir.','Salir','¿Descartar cambios sin guardar?','Recargar','Modo de práctica: puntos y monedas no competitivos.']} as const;
 const words=(m:MarketSlug)=>language[m==='mx'?'es':m];
 const marketNow=()=>detectMarketFromEnvironment(window.location.pathname,navigator.language);
-const button='rounded-xl px-4 py-2 font-bold bg-[#4E6E35] text-white disabled:opacity-50';
-function AuthForm(){
- const [market,setMarket]=useState(marketNow), [signup,setSignup]=useState(false), [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
- const t=words(market);
- async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setMessage('');try{const {data,error}=signup?await supabase.auth.signUp({email:email.trim(),password}):await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(signup&&!data.session)setMessage(t[4]);}catch{setMessage(t[5]);}finally{setPassword('');setBusy(false);}}
- return <main className="min-h-screen bg-[#FAF5ED] grid place-items-center p-4"><form onSubmit={submit} className="bg-[#FFFDF9] rounded-3xl border border-[#E8DFD1] p-6 w-full max-w-md space-y-4"><h1 className="text-3xl font-bold text-[#243924]">CasaLeve</h1><select aria-label="Language" value={market} onChange={e=>{const m=e.target.value as MarketSlug;setMarket(m);window.history.replaceState(null,'','/'+m);}}>{['br','de','es','mx','us'].map(m=><option key={m}>{m}</option>)}</select><h2 className="text-xl font-semibold">{t[signup?1:0]}</h2><label className="block">{t[2]}<input className="w-full rounded-xl border p-3" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="block">{t[3]}<input className="w-full rounded-xl border p-3" type="password" required minLength={signup?8:1} autoComplete={signup?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy} className={button+' w-full'}>{busy?t[6]:t[signup?1:0]}</button><button type="button" onClick={()=>{setSignup(!signup);setMessage('');}} className="underline">{t[signup?0:1]}</button>{message&&<p role="status">{message}</p>}</form></main>;
+const authCopy={
+ br:{welcome:'Acesse o CasaLeve e organize sua casa com mais leveza.',join:'Comece uma rotina mais leve, no seu ritmo.',email:'Digite seu e-mail',password:'Digite sua senha',newPassword:'Nova senha (mín. 8 caracteres)',show:'Mostrar senha',hide:'Ocultar senha',forgot:'Esqueci minha senha',reset:'Recuperar senha',resetHint:'Informe seu e-mail para receber o link de recuperação.',send:'Enviar link',sent:'Se houver uma conta com esse e-mail, você receberá um link de recuperação.',update:'Salvar nova senha',updateHint:'Escolha uma nova senha para a sua conta.',back:'Voltar para entrar',success:'Senha atualizada.',language:'Idioma',noAccount:'Ainda não tem conta?',hasAccount:'Já tem conta?'},
+ us:{welcome:'Sign in to CasaLeve and make home life a little easier.',join:'Start a calmer routine, at your own pace.',email:'Enter your email',password:'Enter your password',newPassword:'New password (min. 8 characters)',show:'Show password',hide:'Hide password',forgot:'Forgot password?',reset:'Reset password',resetHint:'Enter your email to receive a recovery link.',send:'Send link',sent:'If an account exists for this email, you will receive a recovery link.',update:'Save new password',updateHint:'Choose a new password for your account.',back:'Back to sign in',success:'Password updated.',language:'Language',noAccount:'New here?',hasAccount:'Already have an account?'},
+ de:{welcome:'Melde dich an und bring mehr Leichtigkeit in dein Zuhause.',join:'Starte eine entspannte Routine in deinem Tempo.',email:'E-Mail eingeben',password:'Passwort eingeben',newPassword:'Neues Passwort (mind. 8 Zeichen)',show:'Passwort anzeigen',hide:'Passwort verbergen',forgot:'Passwort vergessen?',reset:'Passwort zurücksetzen',resetHint:'Gib deine E-Mail ein, um einen Link zu erhalten.',send:'Link senden',sent:'Falls ein Konto existiert, erhältst du einen Link per E-Mail.',update:'Neues Passwort speichern',updateHint:'Wähle ein neues Passwort für dein Konto.',back:'Zurück zur Anmeldung',success:'Passwort aktualisiert.',language:'Sprache',noAccount:'Noch kein Konto?',hasAccount:'Schon ein Konto?'},
+ es:{welcome:'Entra en CasaLeve y organiza tu hogar con más tranquilidad.',join:'Empieza una rutina más ligera, a tu ritmo.',email:'Introduce tu correo',password:'Introduce tu contraseña',newPassword:'Nueva contraseña (mín. 8 caracteres)',show:'Mostrar contraseña',hide:'Ocultar contraseña',forgot:'¿Olvidaste tu contraseña?',reset:'Recuperar contraseña',resetHint:'Introduce tu correo para recibir un enlace de recuperación.',send:'Enviar enlace',sent:'Si existe una cuenta con ese correo, recibirás un enlace de recuperación.',update:'Guardar nueva contraseña',updateHint:'Elige una nueva contraseña para tu cuenta.',back:'Volver a entrar',success:'Contraseña actualizada.',language:'Idioma',noAccount:'¿No tienes cuenta?',hasAccount:'¿Ya tienes cuenta?'}
+} as const;
+const markets:MarketSlug[]=['br','us','es','mx','de'];
+function AuthForm({recovery=false,onRecoveryDone}:{recovery?:boolean;onRecoveryDone?:()=>void}){
+ const [market,setMarket]=useState(marketNow),[mode,setMode]=useState<'login'|'signup'|'reset'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false),[visible,setVisible]=useState(false);
+ const t=words(market),c=authCopy[market==='mx'?'es':market];
+ const signup=mode==='signup',reset=mode==='reset'&&!recovery;
+ const title=recovery?c.update:reset?c.reset:t[signup?1:0];
+ const switchMode=(next:'login'|'signup'|'reset')=>{setMode(next);setMessage('');setFailed(false);setPassword('');setVisible(false);};
+ async function submit(e:React.FormEvent){
+  e.preventDefault();if(busy)return;setBusy(true);setMessage('');setFailed(false);
+  try{
+   if(recovery){const {error}=await supabase.auth.updateUser({password});if(error)throw error;onRecoveryDone?.();}
+   else if(reset){const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+'/'+market+'?recovery=1'});if(error)throw error;setMessage(c.sent);}
+   else{const {data,error}=signup?await supabase.auth.signUp({email:email.trim(),password}):await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(signup&&!data.session)setMessage(t[4]);}
+  }catch{setFailed(true);setMessage(t[5]);}finally{setPassword('');setBusy(false);}
+ }
+ const field='w-full min-h-[52px] rounded-2xl border border-[#C8D0BD] bg-white/80 px-4 py-3 text-[16px] text-[#243924] placeholder:text-[#7B8577] outline-none transition focus:border-[#4E6E35] focus:ring-4 focus:ring-[#4E6E35]/15 disabled:opacity-60';
+ return <main className="relative isolate min-h-dvh flex items-center justify-center overflow-hidden bg-[#F6EDE1] px-4 py-8 sm:px-8 sm:py-12">
+  <div aria-hidden="true" className="absolute inset-0 -z-20 bg-cover bg-center" style={{backgroundImage:"url('/src/assets/images/hero_living_room_1795822593357.jpg')"}}/>
+  <div aria-hidden="true" className="absolute inset-0 -z-10" style={{background:'linear-gradient(90deg, rgba(250,235,215,.22), rgba(250,245,237,.82) 35%, rgba(250,245,237,.85) 65%, rgba(250,235,215,.20)), linear-gradient(180deg, rgba(250,245,237,.13), rgba(222,192,159,.18))'}}/>
+  <section aria-labelledby="auth-title" className="w-full max-w-[520px] rounded-[32px] border border-white/90 bg-[#FFFDF9]/95 shadow-[0_24px_75px_-20px_rgba(99,65,35,0.40)] backdrop-blur-xl px-6 py-6 sm:px-12 sm:py-9">
+   <div className="flex justify-end mb-2">
+    <div className="relative inline-flex items-center rounded-full bg-[#EFF1E7] text-[#2F4B37]">
+     <Globe aria-hidden="true" className="absolute left-3 size-4 pointer-events-none"/>
+     <select aria-label={c.language} disabled={busy||recovery} value={market} onChange={e=>{const m=e.target.value as MarketSlug;setMarket(m);setMessage('');window.history.replaceState(null,'','/'+m);}} className="appearance-none rounded-full bg-transparent py-2 pl-9 pr-8 text-xs font-bold outline-none focus:ring-2 focus:ring-[#4E6E35]">
+      {markets.map(m=><option value={m} key={m}>{DEFAULT_MARKET_PRICING[m].languageLabel}</option>)}
+     </select><ChevronDown aria-hidden="true" className="absolute right-2.5 size-4 pointer-events-none"/>
+    </div>
+   </div>
+   <header className="mb-7 text-center">
+    <div className="inline-flex flex-col items-center mb-5"><CasaLeveMark className="w-[78px] h-[78px]"/><div className="font-display text-[38px] leading-none font-black tracking-tight text-[#254B36]">Casa<span className="text-[#668D45]">Leve</span></div><span aria-hidden="true" className="mt-2 h-1 w-16 rounded-full bg-[#D98A4E]"/></div>
+    <h1 id="auth-title" className="flex justify-center items-center gap-1 font-display text-3xl sm:text-[34px] font-black text-[#243924] leading-tight">{title}<AccentDashes className="size-6 self-start"/></h1>
+    <p className="mt-2 text-sm sm:text-[15px] leading-relaxed text-[#556352]">{recovery?c.updateHint:reset?c.resetHint:signup?c.join:c.welcome}</p>
+   </header>
+   <form onSubmit={submit} className="space-y-5" aria-busy={busy}>
+    {!recovery&&<label className="block"><span className="mb-2 flex items-center gap-2 text-sm font-bold text-[#2F4B37]"><Mail aria-hidden="true" className="size-5"/>{t[2]}</span><input className={field} type="email" autoComplete="email" placeholder={c.email} required disabled={busy} value={email} onChange={e=>setEmail(e.target.value)}/></label>}
+    {!reset&&<label className="block"><span className="mb-2 flex items-center gap-2 text-sm font-bold text-[#2F4B37]"><LockKeyhole aria-hidden="true" className="size-5"/>{recovery?c.newPassword:signup?t[3]:t[3].split(' (')[0]}</span><span className="relative block"><input className={field+' pr-14'} type={visible?'text':'password'} required minLength={signup||recovery?8:1} autoComplete={signup||recovery?'new-password':'current-password'} placeholder={c.password} disabled={busy} value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" aria-label={visible?c.hide:c.show} aria-pressed={visible} onClick={()=>setVisible(v=>!v)} className="absolute right-2 top-1/2 -translate-y-1/2 grid size-10 place-items-center rounded-xl text-[#52644F] hover:bg-[#E7EFE0] focus-visible:outline-2 focus-visible:outline-[#4E6E35]">{visible?<EyeOff className="size-5"/>:<Eye className="size-5"/>}</button></span></label>}
+    {message&&<p role={failed?'alert':'status'} className={'rounded-xl px-4 py-3 text-sm leading-relaxed '+(failed?'bg-[#FCE9E4] text-[#8D352D]':'bg-[#E7EFE0] text-[#2F4B37]')}>{message}</p>}
+    <button type="submit" disabled={busy} className="w-full min-h-[54px] rounded-2xl bg-[#4E6E35] text-white font-extrabold text-base shadow-[0_8px_18px_-8px_rgba(78,110,53,.6)] transition hover:bg-[#3D5929] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4E6E35] disabled:opacity-60">{busy?t[6]:reset?c.send:title}</button>
+   </form>
+   {!recovery&&<footer className="mt-6 border-t border-[#E8DFD1] pt-5 text-center text-sm">
+    {reset?<button type="button" disabled={busy} onClick={()=>switchMode('login')} className="font-bold underline underline-offset-4 text-[#315532]">{c.back}</button>:<><p className="text-[#556352] mb-3">{signup?c.hasAccount:c.noAccount}</p><div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+     <button type="button" disabled={busy} onClick={()=>switchMode(signup?'login':'signup')} className="inline-flex items-center gap-1.5 font-bold text-[#315532] underline underline-offset-4"><UserRoundPlus className="size-4" aria-hidden="true"/>{t[signup?0:1]}</button>
+     {!signup&&<button type="button" disabled={busy} onClick={()=>switchMode('reset')} className="inline-flex items-center gap-1.5 font-bold text-[#315532] underline underline-offset-4"><KeyRound className="size-4" aria-hidden="true"/>{c.forgot}</button>}
+    </div></>}
+   </footer>}
+  </section>
+ </main>;
 }
 function Workspace({session}:{session:Session}){
  const [initial,setInitial]=useState<AppState|null>(null),[loadError,setLoadError]=useState(false),[status,setStatus]=useState<'saved'|'dirty'|'saving'|'error'|'conflict'>('saved');
@@ -28,4 +77,12 @@ function Workspace({session}:{session:Session}){
  if(!initial)return <main className="p-8"><p>{loadError?t[5]:t[6]}</p>{loadError&&<button onClick={()=>window.location.reload()}>{t[15]}</button>}<button onClick={()=>void signOut()} className="ml-4 underline">{t[13]}</button></main>;
  return <><div className="sticky top-0 z-50 bg-[#E7EFE0] text-[#243924] p-2 text-xs flex flex-wrap items-center justify-center gap-2" role="status"><span>{t[status==='saved'?8:status==='dirty'?9:status==='saving'?10:status==='error'?11:12]}</span><button className="underline" disabled={status==='saving'||status==='conflict'} onClick={()=>void save()}>{t[7]}</button>{status==='conflict'&&<button className="underline" onClick={()=>{if(window.confirm(t[14]))window.location.reload();}}>{t[15]}</button>}<button disabled={status==='saving'} className="underline" onClick={()=>void signOut()}>{t[13]}</button><span>{t[16]}</span></div><App initialCloudState={initial} onCloudState={onState}/></>;
 }
-export function CloudGate(){const [session,setSession]=useState<Session|null|undefined>(undefined);useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);if(session===undefined)return <p className="p-8">CasaLeve…</p>;return session?<Workspace key={session.user.id} session={session}/>:<AuthForm/>;}
+export function CloudGate(){
+ const [session,setSession]=useState<Session|null|undefined>(undefined);
+ const [recovery,setRecovery]=useState(()=>new URLSearchParams(window.location.search).get('recovery')==='1'||new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery');
+ useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((event,next)=>{if(event==='PASSWORD_RECOVERY')setRecovery(true);setSession(next);});return()=>subscription.unsubscribe();},[]);
+ const done=()=>{const url=new URL(window.location.href);url.searchParams.delete('recovery');url.hash='';window.history.replaceState(null,'',url.pathname+url.search);setRecovery(false);};
+ if(session===undefined)return <main className="grid min-h-dvh place-items-center bg-[#FAF5ED]"><div className="text-center"><CasaLeveMark className="w-20 h-20 mx-auto"/><p className="font-display text-2xl font-black text-[#243924]">CasaLeve…</p></div></main>;
+ if(recovery&&session)return <AuthForm recovery onRecoveryDone={done}/>;
+ return session?<Workspace key={session.user.id} session={session}/>:<AuthForm/>;
+}
