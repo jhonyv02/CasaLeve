@@ -1,0 +1,6 @@
+{
+  "name": "CasaLeve",
+  "description": "Organização e limpeza da sua casa, de um jeito leve. Rotina personalizada, gamificação, desafios e organização familiar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
